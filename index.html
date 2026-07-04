@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Where Is My Payment — SWIFT MT103 Decoder</title>
+<meta name="description" content="Paste a SWIFT MT103 or payment message and get an instant plain-English breakdown of your international payment.">
+<style>
+:root {
+  --bg:#FFFFFF; --bg2:#F8F8F6; --bg3:#F0F0EE;
+  --border:#E8E8E4; --border2:#D8D8D4;
+  --text:#111110; --text2:#5C5C58; --text3:#9C9C98;
+  --teal:#0A6B5A; --teal-bg:#EBF5F2; --teal-bd:#B8DDD6;
+  --amber:#8A6310; --amber-bg:#FDF5E6; --amber-bd:#E8C97A;
+  --red:#8A2020; --red-bg:#FDF0F0; --red-bd:#E8B4B4;
+  --blue:#1A4E8A; --blue-bg:#EEF3FA; --blue-bd:#B4CCE8;
+  --r:10px; --rs:6px;
+  --mono:'SF Mono','Fira Code','Cascadia Code','Courier New',monospace;
+  --sans:-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',system-ui,sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.wrap{max-width:880px;margin:0 auto;padding:0 20px}
+
+header{border-bottom:1px solid var(--border);padding:16px 0}
+.hdr{display:flex;justify-content:space-between;align-items:center}
+.wordmark{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--text)}
+.wordmark em{color:var(--teal);font-style:normal}
+.hdr-ref{font-family:var(--mono);font-size:11px;color:var(--text3)}
+
+.input-sec{padding:52px 0 40px}
+.field-label{font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text3);display:block;margin-bottom:10px}
+textarea{width:100%;min-height:210px;font-family:var(--mono);font-size:12px;line-height:1.75;color:var(--text);background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:16px;resize:vertical;outline:none;transition:border-color .15s}
+textarea:focus{border-color:var(--teal)}
+textarea::placeholder{color:var(--text3)}
+.btn-row{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+button{font-family:var(--sans);font-size:13px;font-weight:500;cursor:pointer;border-radius:var(--rs);transition:all .15s}
+.btn-p{background:var(--text);color:#fff;border:none;padding:11px 22px}
+.btn-p:hover{background:#2C2C2A}
+.btn-s{background:transparent;color:var(--text2);border:1px solid var(--border);padding:11px 22px}
+.btn-s:hover{background:var(--bg2)}
+.btn-ghost{background:none;border:none;color:var(--text3);font-size:13px;cursor:pointer;padding:0;text-decoration:underline;text-underline-offset:3px;margin-bottom:24px;display:inline-block}
+.btn-ghost:hover{color:var(--text2)}
+
+.dash{padding:28px 0 48px;display:none}
+.hero{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--border);border-radius:var(--r);overflow:hidden;margin-bottom:14px}
+.hero-l{padding:28px;border-right:1px solid var(--border)}
+.hero-r{padding:28px}
+.hl{font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text3);margin-bottom:10px}
+.hero-status{font-size:20px;font-weight:500;color:var(--text);line-height:1.3;margin-bottom:8px}
+.hero-detail{font-size:13px;color:var(--text2);line-height:1.65}
+.hero-amount{font-size:36px;font-weight:500;color:var(--text);letter-spacing:-.02em;line-height:1.1;margin-bottom:8px}
+.hero-vdate{font-size:13px;color:var(--text3)}
+
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.met{background:var(--bg2);border-radius:var(--r);padding:18px}
+.met-val{font-size:21px;font-weight:500;color:var(--text);line-height:1.1}
+.met-sub{font-size:12px;color:var(--text3);margin-top:4px}
+
+.card{background:var(--bg);border:1px solid var(--border);border-radius:var(--r);padding:20px;margin-bottom:12px}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.two-col .card{margin-bottom:0}
+
+.route-wrap{overflow-x:auto;padding-bottom:6px}
+.route-track{display:flex;align-items:flex-start;min-width:fit-content;padding:4px 0}
+.rnode{display:flex;flex-direction:column;align-items:center;width:132px;flex-shrink:0}
+.nr{font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--text3);text-align:center;margin-bottom:8px;line-height:1.3}
+.nc{width:62px;height:62px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1.5px solid var(--border2);background:var(--bg2);flex-shrink:0}
+.nc.t{border-color:var(--teal-bd);background:var(--teal-bg)}
+.nc.a{border-color:var(--amber-bd);background:var(--amber-bg)}
+.nbic{font-family:var(--mono);font-size:8.5px;color:var(--teal);text-align:center;line-height:1.3;word-break:break-all;padding:0 5px}
+.nbic.a{color:var(--amber)}
+.ninit{font-size:15px;font-weight:500;color:var(--text2)}
+.nname{font-size:11px;font-weight:500;color:var(--text);text-align:center;margin-top:7px;line-height:1.3;max-width:126px}
+.nbadge{margin-top:5px}
+.conn{width:34px;flex-shrink:0;display:flex;align-items:center;padding-top:34px}
+.cline{flex:1;height:1px;background-image:repeating-linear-gradient(90deg,var(--border) 0,var(--border) 5px,transparent 5px,transparent 12px);background-size:17px 1px;animation:flow .9s linear infinite}
+.carr{font-size:13px;color:var(--text3);margin-left:-3px;line-height:1}
+@keyframes flow{from{background-position:0 0}to{background-position:17px 0}}
+
+.badge{display:inline-block;font-size:10px;font-weight:600;padding:3px 9px;border-radius:20px;letter-spacing:.04em}
+.bt{background:var(--teal-bg);color:var(--teal)}
+.ba{background:var(--amber-bg);color:var(--amber)}
+.br{background:var(--red-bg);color:var(--red)}
+.bb{background:var(--blue-bg);color:var(--blue)}
+.badge-lg{font-size:13px;padding:5px 15px}
+
+.irow{display:flex;gap:13px;align-items:flex-start;padding:14px;border:1px solid var(--border);border-radius:var(--rs);margin-bottom:8px;background:var(--bg2)}
+.irow.a{border-color:var(--amber-bd);background:var(--amber-bg)}
+.irow.r{border-color:var(--red-bd);background:var(--red-bg)}
+.irow.t{border-color:var(--teal-bd);background:var(--teal-bg)}
+.irow.b{border-color:var(--blue-bd);background:var(--blue-bg)}
+.iico{font-size:15px;flex-shrink:0;margin-top:1px;line-height:1}
+.ititle{font-size:13px;font-weight:500;color:var(--text);margin-bottom:3px}
+.idetail{font-size:12px;color:var(--text2);line-height:1.65}
+.pline{font-size:13px;color:var(--text);line-height:1.8}
+.pmono{font-family:var(--mono);font-size:12px}
+.remit{font-family:var(--mono);font-size:13px;color:var(--text);line-height:1.6}
+.bic-pill{font-family:var(--mono);font-size:11px;color:var(--text3);font-weight:400}
+.hero-est{font-size:12px;color:var(--amber);margin-top:6px;line-height:1.4}
+.toggle-btn{width:100%;padding:11px;font-size:13px;font-weight:500;background:transparent;color:var(--text2);border:1px solid var(--border);border-radius:var(--rs);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:12px}
+.toggle-btn:hover{background:var(--bg2)}
+
+.strack{display:flex;align-items:flex-start;padding:10px 0 4px}
+.snode{width:88px;flex-shrink:0;display:flex;flex-direction:column;align-items:center}
+.scirc{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600}
+.scirc.done{background:var(--teal);color:#fff}
+.scirc.curr{background:var(--teal);color:#fff;animation:spulse 2s ease-in-out infinite}
+.scirc.pend{background:var(--bg);border:1.5px solid var(--border2);color:var(--text3);font-size:13px}
+.slab{font-size:10px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;text-align:center;margin-top:8px;line-height:1.3;max-width:82px;color:var(--text2)}
+.slab.curr{color:var(--teal)}
+.slab.pend{color:var(--text3)}
+.shere{font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--teal);margin-top:4px;text-align:center}
+.sconn{flex:1;height:2px;margin-top:20px;min-width:8px}
+.sconn.done{background:var(--teal)}
+.sconn.pend{background-image:repeating-linear-gradient(90deg,var(--border2) 0,var(--border2) 4px,transparent 4px,transparent 10px);background-size:14px 2px}
+@keyframes spulse{0%,100%{box-shadow:0 0 0 0 rgba(10,107,90,.35)}50%{box-shadow:0 0 0 8px rgba(10,107,90,0)}}
+@media(max-width:600px){
+  .hero{grid-template-columns:1fr}
+  .hero-l{border-right:none;border-bottom:1px solid var(--border)}
+  .metrics{grid-template-columns:1fr 1fr}
+  .two-col{grid-template-columns:1fr}
+  .hero-amount{font-size:28px}
+  .metrics .met:last-child{grid-column:1/-1}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="hdr">
+      <div class="wordmark">Where Is My <em>Payment</em></div>
+      <div class="hdr-ref" id="hdr-ref"></div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="input-sec" id="input-sec">
+    <span class="field-label">Paste SWIFT / MT103 message</span>
+    <textarea id="ta" placeholder=":20:REF20251101ABC&#10;:32A:251101USD47500,00&#10;:50K:RAJESH EXPORTS PVT LTD&#10;:52A:ICICINBBXXX&#10;:54A:CHASUS33XXX&#10;:57A:BARCGB22XXX&#10;:59:MERIDIAN GLOBAL TRADING LTD&#10;:71A:SHA&#10;..."></textarea>
+    <div class="btn-row">
+      <button class="btn-p" onclick="doParse()">Decode payment →</button>
+      <button class="btn-s" onclick="doSample()">Load sample</button>
+    </div>
+  </div>
+
+  <div class="dash" id="dash">
+    <button class="btn-ghost" onclick="doReset()">← Decode another message</button>
+
+    <div class="hero">
+      <div class="hero-l">
+        <div class="hl">Payment status</div>
+        <div class="hero-status" id="d-vstatus">Sent · awaiting clearance</div>
+        <div class="hero-detail" id="d-vdetail"></div>
+      </div>
+      <div class="hero-r">
+        <div class="hl">Transfer amount</div>
+        <div class="hero-amount" id="d-amount">—</div>
+        <div class="hero-vdate" id="d-vdate"></div>
+        <div class="hero-est" id="d-est" style="display:none"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:14px">
+      <div class="hl field-label" style="margin-bottom:4px">Payment journey</div>
+      <div class="strack" id="d-stages"></div>
+      <div id="d-stage-detail" style="margin-top:10px"></div>
+    </div>
+
+    <button class="toggle-btn" id="toggle-btn" onclick="toggleDetails()">Show details ↓</button>
+
+    <div id="detail-sec">
+    <div class="metrics">
+      <div class="met">
+        <div class="hl">ETA to local sighting</div>
+        <div class="met-val" id="d-eta">—</div>
+        <div class="met-sub" id="d-etanote"></div>
+      </div>
+      <div class="met">
+        <div class="hl">Intermediary hops</div>
+        <div class="met-val" id="d-hops">—</div>
+        <div class="met-sub" id="d-hopsnote"></div>
+      </div>
+      <div class="met">
+        <div class="hl">Charge arrangement</div>
+        <div id="d-chbadge" style="margin-top:4px"></div>
+        <div class="met-sub" id="d-chsub" style="margin-top:6px"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="hl field-label" style="margin-bottom:14px">Payment route</div>
+      <div class="route-wrap"><div class="route-track" id="d-route"></div></div>
+    </div>
+
+    <div class="card">
+      <div class="hl field-label" style="margin-bottom:14px">Intermediary analysis</div>
+      <div id="d-interm"></div>
+    </div>
+
+    <div class="two-col">
+      <div class="card">
+        <div class="hl field-label" style="margin-bottom:10px">Ordering customer (sender)</div>
+        <div id="d-sender"></div>
+      </div>
+      <div class="card">
+        <div class="hl field-label" style="margin-bottom:10px">Beneficiary (recipient)</div>
+        <div id="d-recip"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="hl field-label" style="margin-bottom:12px">Charge details</div>
+      <div id="d-chdetail"></div>
+    </div>
+
+    <div class="card" id="d-remitcard">
+      <div class="hl field-label" style="margin-bottom:10px">Payment purpose (field 70)</div>
+      <div class="remit" id="d-remit"></div>
+    </div>
+
+    <div class="card">
+      <div class="hl field-label" style="margin-bottom:14px">Recommendations for next time</div>
+      <div id="d-recs"></div>
+    </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const BICS={
+  ICICINBB:'ICICI Bank, Mumbai',HDFCINBB:'HDFC Bank, Mumbai',AXISINBB:'Axis Bank, Mumbai',
+  SBININBB:'State Bank of India',PUNBINBB:'Punjab National Bank',CANAINBB:'Canara Bank',
+  BKIDINBB:'Bank of India',UBIDINBB:'Union Bank of India',BARBINBB:'Bank of Baroda',
+  IDBLINBB:'IDBI Bank, Mumbai',SCBLINBB:'Standard Chartered Bank, India',
+  CITIINBX:'Citibank N.A., India',HSBCINBB:'HSBC Bank, India',
+  DEUTINBB:'Deutsche Bank, India',KKBKINBB:'Kotak Mahindra Bank',
+  YESBINBB:'Yes Bank, Mumbai',BOIKINBB:'Bank of India, Kochi',
+  CNRBINBB:'Canara Bank, Bengaluru',SYNDINBB:'Syndicate Bank',
+  CHASUS33:'JPMorgan Chase, New York',CITIUS33:'Citibank N.A., New York',
+  IRVTUS3N:'BNY Mellon, New York',BOFAUS3N:'Bank of America, New York',
+  WFBIUS6S:'Wells Fargo, San Francisco',FRNYUS33:'Federal Reserve Bank, New York',
+  USBKUS44:'U.S. Bank, Minneapolis',PNBPUS33:'PNC Bank, Pittsburgh',
+  GSNYUS33:'Goldman Sachs, New York',MRMDUS33:'Morgan Stanley, New York',
+  BARCGB22:'Barclays Bank, London',LOYDGB2L:'Lloyds Bank, London',
+  RBOSGB2L:'NatWest, London',MIDLGB22:'HSBC Bank, London',
+  SCBLGB2L:'Standard Chartered Bank, London',DEUTGB2L:'Deutsche Bank, London',
+  CHASGB2L:'JPMorgan Chase, London',CITIGB2L:'Citibank, London',
+  HBUKGB4B:'HSBC UK, Birmingham',NWBKGB2L:'Nationwide B.S., Swindon',
+  DEUTDEDB:'Deutsche Bank, Frankfurt',BNPAFRPP:'BNP Paribas, Paris',
+  SOGEFRPP:'Société Générale, Paris',UNCRITMM:'UniCredit, Milan',
+  BCITITMM:'Intesa Sanpaolo, Milan',INGBNL2A:'ING Bank, Amsterdam',
+  ABNANL2A:'ABN AMRO, Amsterdam',RABONL2U:'Rabobank, Utrecht',
+  BSCHESMM:'Santander, Madrid',BBVAESMM:'BBVA, Madrid',
+  CHASDEFX:'JPMorgan Chase, Frankfurt',CITIDEFX:'Citibank, Frankfurt',
+  COBADEFF:'Commerzbank, Frankfurt',UBSWCHZH:'UBS, Zurich',
+  CRESCHZZ:'Credit Suisse (UBS), Zurich',ZKBKCHZZ:'Zürcher Kantonalbank',
+  NBADADAA:'First Abu Dhabi Bank',EBILAEAD:'Emirates NBD, Dubai',
+  FABAEAAX:'First Abu Dhabi Bank (FAB)',MASKAEAA:'Mashreq Bank, Dubai',
+  DBSSSGSG:'DBS Bank, Singapore',OCBCSGSG:'OCBC Bank, Singapore',
+  UOBVSGSG:'United Overseas Bank, Singapore',HSBCSGSG:'HSBC, Singapore',
+  SCBLSGSG:'Standard Chartered, Singapore',CITISGSG:'Citibank, Singapore',
+  HSBCHKHH:'HSBC, Hong Kong',SCBLHKHH:'Standard Chartered, Hong Kong',
+  BKCHHKHH:'Bank of China, Hong Kong',
+  MTBKJPJT:'MUFG Bank, Tokyo',SMFGJPJT:'Sumitomo Mitsui, Tokyo',MHCBJPJT:'Mizuho Bank, Tokyo',
+  BKCHCNBJ:'Bank of China, Beijing',ICBKCNBJ:'ICBC, Beijing',ABOCCNBJ:'Agri Bank of China',
+  ANZBAU3M:'ANZ Bank, Melbourne',CTBAAU2S:'Commonwealth Bank, Sydney',
+  NATAAU33:'National Australia Bank',WPACAU2S:'Westpac, Sydney',
+  ROYCCAT2:'Royal Bank of Canada',TDOMCATT:'TD Bank, Toronto',
+  BOFMCAM2:'Bank of Montreal',NOSCCATT:'Scotiabank, Toronto',CIBCCATT:'CIBC, Toronto',
+  ABSAZAJJ:'Absa Bank, Johannesburg',SBZAZAJJ:'Standard Bank S.A.',
+  NEDSZAJJ:'Nedbank, Johannesburg',FIRNZAJJ:'FNB, Johannesburg',
+  ITAUBRSP:'Itaú Unibanco, São Paulo',BRASBRRJ:'Banco do Brasil, Brasília',
+  QNBAQAQA:'Qatar National Bank',RJHINB2B:'Rajasthan Bank',
+};
+
+const CLEARING={
+  USD:['CHASUS33','CITIUS33','IRVTUS3N','BOFAUS3N','WFBIUS6S','FRNYUS33','USBKUS44','PNBPUS33'],
+  GBP:['BARCGB22','LOYDGB2L','RBOSGB2L','MIDLGB22','HBUKGB4B'],
+  EUR:['DEUTDEDB','BNPAFRPP','SOGEFRPP','UNCRITMM','INGBNL2A','ABNANL2A','CHASDEFX','CITIDEFX'],
+  CHF:['UBSWCHZH','CRESCHZZ','ZKBKCHZZ'],
+  SGD:['DBSSSGSG','OCBCSGSG','UOBVSGSG'],
+  AED:['NBADADAA','EBILAEAD','FABAEAAX'],
+  JPY:['MTBKJPJT','SMFGJPJT','MHCBJPJT'],
+  AUD:['ANZBAU3M','CTBAAU2S','NATAAU33','WPACAU2S'],
+  CAD:['ROYCCAT2','TDOMCATT','BOFMCAM2','NOSCCATT'],
+  HKD:['HSBCHKHH','SCBLHKHH','BKCHHKHH'],
+};
+
+const CLEARING_NAME={
+  USD:'CHIPS/Fedwire (US)',GBP:'CHAPS (UK)',EUR:'TARGET2 (EU)',
+  CHF:'SIC (Switzerland)',SGD:'MEPS+ (Singapore)',AED:'UAEFTS (UAE)',
+  JPY:'BOJ-NET (Japan)',AUD:'RITS (Australia)',CAD:'LVTS (Canada)',HKD:'CHATS (HK)',
+};
+
+const CHARGES={
+  OUR:{label:'OUR',sub:'Sender pays all charges',badge:'bt',
+    detail:'All bank fees across the full payment chain — including correspondent and recipient bank charges — are borne by the sender. You will receive the exact invoiced amount with no deductions.',
+    risk:null},
+  SHA:{label:'SHA',sub:'Charges shared',badge:'ba',
+    detail:'The sender pays their own bank\'s fees. Correspondent and recipient bank charges are deducted from the amount in transit before it reaches you. The shortfall is typically USD 20–50 but can be higher on long chains.',
+    risk:'Deductions will occur at correspondent and recipient banks before funds reach you.'},
+  BEN:{label:'BEN',sub:'Recipient pays all charges',badge:'br',
+    detail:'All bank charges across the entire payment chain are deducted from the transferred amount. On a multi-hop payment this can be substantial — sometimes USD 50–150 or more.',
+    risk:'All fees across the full chain are deducted before you receive funds. You may receive considerably less than the stated amount.'},
+};
+
+const SAMPLE=`:20:REF20251101ABC
+:23B:CRED
+:32A:251101USD47500,00
+:50K:/9876543210
+RAJESH EXPORTS PVT LTD
+14 INDUSTRIAL ESTATE
+CHENNAI 600032 IN
+:52A:ICICINBBXXX
+:54A:CHASUS33XXX
+:56A:DEUTGB2LXXX
+:57A:BARCGB22XXX
+:59:/GB29BARC20000055779911
+MERIDIAN GLOBAL TRADING LTD
+22 CANARY WHARF
+LONDON E14 5AB GB
+:70:PAYMENT FOR INV 2025/447 TEXTILES
+:71A:SHA
+:72:INS/PLEASE ADVISE BENEFICIARY`;
+
+function rBIC(raw){
+  if(!raw)return{bic:null,name:null};
+  const c=raw.replace(/^\//,'').trim().toUpperCase().replace(/X+$/,'');
+  const b8=c.slice(0,8);
+  return{bic:c||b8,name:BICS[c]||BICS[b8]||null};
+}
+
+function isMand(raw,cur){
+  const list=CLEARING[cur]||[];
+  const b8=raw.replace(/^\//,'').slice(0,8).toUpperCase();
+  return list.some(m=>b8===m.slice(0,8));
+}
+
+function parseMT(raw){
+  const f={};let t=null,v=[];
+  for(const l of raw.trim().split('\n')){
+    const m=l.match(/^:(\d{2}[A-Z]?):(.*)/);
+    if(m){if(t)f[t]=v.join('\n').trim();t=m[1];v=[m[2]];}
+    else if(t)v.push(l);
+  }
+  if(t)f[t]=v.join('\n').trim();
+  return f;
+}
+
+function parseAmt(val){
+  if(!val)return null;
+  const m=val.match(/(\d{6})([A-Z]{3})([\d,]+)/);
+  if(!m)return null;
+  const d=m[1],cur=m[2],n=parseFloat(m[3].replace(',','.'));
+  return{cur,raw:n,display:`${cur} ${n.toLocaleString('en-IN',{minimumFractionDigits:2})}`,
+    vdate:`${d.slice(4,6)}/${d.slice(2,4)}/20${d.slice(0,2)}`};
+}
+
+function buildNodes(f,cur){
+  const nodes=[];
+  const sl=(f['50K']||f['50A']||'').split('\n').filter(Boolean);
+  nodes.push({role:'Sender',name:sl[0]||'Unknown',bic:null,kind:'edge'});
+  ['52A','52D'].find(k=>f[k]&&(()=>{const r=rBIC(f[k]);nodes.push({role:'Sender bank',name:r.name||r.bic||'—',bic:r.bic,kind:'bank',req:true});})());
+  ['53A','53B'].find(k=>f[k]&&!f[k].startsWith('/')&&(()=>{const r=rBIC(f[k]);const req=isMand(f[k],cur);nodes.push({role:req?'Required correspondent':'Correspondent',name:r.name||r.bic||f[k],bic:r.bic,kind:'interm',req});})());
+  ['54A','54B'].find(k=>f[k]&&(()=>{const r=rBIC(f[k]);const req=isMand(f[k],cur);nodes.push({role:req?'Required correspondent':'Correspondent',name:r.name||r.bic||'—',bic:r.bic,kind:'interm',req});})());
+  ['56A','56B'].find(k=>f[k]&&(()=>{const r=rBIC(f[k]);const req=isMand(f[k],cur);nodes.push({role:req?'Required intermediary':'Optional intermediary',name:r.name||r.bic||'—',bic:r.bic,kind:'interm',req});})());
+  ['57A','57B','57D'].find(k=>f[k]&&(()=>{const r=rBIC(f[k]);nodes.push({role:'Recipient bank',name:r.name||r.bic||'—',bic:r.bic,kind:'bank',req:true});})());
+  const rl=(f['59']||f['59A']||'').split('\n').filter(l=>!l.startsWith('/')&&l.trim());
+  nodes.push({role:'Recipient',name:rl[0]||'Unknown',bic:null,kind:'edge'});
+  return nodes;
+}
+
+function renderRoute(nodes){
+  return nodes.map((n,i)=>{
+    const isOpt=n.kind==='interm'&&!n.req;
+    const isReq=n.kind==='interm'&&n.req;
+    const cc=isOpt?'nc a':(isReq||n.kind==='bank')?'nc t':'nc';
+    const bc=isOpt?'nbic a':'nbic';
+    const inner=n.bic?`<span class="${bc}">${n.bic.slice(0,8)}</span>`
+      :`<span class="ninit">${n.name.split(' ').slice(0,2).map(w=>w[0]||'').join('').toUpperCase()}</span>`;
+    const bdg=isOpt?`<span class="badge ba nbadge">Optional · fee point</span>`
+      :isReq?`<span class="badge bt nbadge">Required</span>`:'';
+    const conn=i<nodes.length-1?`<div class="conn"><div class="cline"></div><span class="carr">›</span></div>`:'';
+    return`<div class="rnode"><div class="nr">${n.role}</div><div class="${cc}">${inner}</div><div class="nname">${n.name}</div>${bdg}</div>${conn}`;
+  }).join('');
+}
+
+function renderInterm(nodes,cur){
+  const interms=nodes.filter(n=>n.kind==='interm');
+  if(!interms.length)return`<div class="irow t"><span class="iico">✓</span><div><div class="ititle">Direct routing — no intermediaries detected</div><div class="idetail">No correspondent banks found in this message. Optimal routing with minimum fee leakage and fastest transit time.</div></div></div>`;
+  const cname=CLEARING_NAME[cur]||'the local clearing system';
+  return interms.map(n=>{
+    const isOpt=!n.req;
+    const cls=isOpt?'a':'';
+    const ico=isOpt?'⚠':'🔒';
+    const msg=n.req
+      ?`This is a required ${cur} clearing correspondent. All international ${cur} payments must settle through ${cname} — a regulatory requirement, not a routing choice. This hop cannot be avoided.`
+      :`This bank is <strong>not</strong> required for ${cur} clearing. It is a discretionary routing choice by the sender's bank and a direct fee extraction point. Ask your counterparty to instruct their bank to bypass this intermediary. Typical saving: USD 15–40 per transaction plus 1–2 business days transit time.`;
+    const bicTag=n.bic?` <span class="bic-pill">${n.bic}</span>`:'';
+    return`<div class="irow ${cls}"><span class="iico">${ico}</span><div><div class="ititle">${n.name}${bicTag}</div><div class="idetail">${msg}</div></div></div>`;
+  }).join('');
+}
+
+function renderRecs(f,nodes,cur){
+  const recs=[];
+  const optI=nodes.filter(n=>n.kind==='interm'&&!n.req);
+  if(optI.length)recs.push({cls:'a',ico:'↕',t:'Remove unnecessary routing hop',
+    d:`This payment routes via ${optI[0].name}, which is not required for ${cur} clearing. Ask your counterparty to request their bank to route directly to the recipient bank — saves USD 15–40 per payment and typically cuts 1–2 days off transit time.`});
+  if(f['71A']==='SHA')recs.push({cls:'a',ico:'₹',t:'Negotiate OUR charges on your next contract',
+    d:'SHA charges mean correspondent and recipient bank fees are deducted before funds reach you. For export invoices, request OUR charges — or gross up your invoice by USD 25–60 to cover expected deductions on a 2-hop payment.'});
+  if(f['71A']==='BEN')recs.push({cls:'r',ico:'!',t:'Push back on BEN charges immediately',
+    d:'BEN charges are unusual for trade payments and place the full fee burden on you as the recipient. Raise this with your buyer — OUR or SHA should be standard in any trade contract. BEN is not in your favour.'});
+  if(nodes.filter(n=>n.kind==='interm').length>1&&cur==='USD')recs.push({cls:'b',ico:'i',t:'Ask your bank about their USD nostro relationship',
+    d:'Multiple USD hops suggest your counterparty\'s bank lacks a direct USD correspondent with the recipient\'s network. Ask your buyer\'s relationship manager which USD clearing bank they use — banks with direct JPMorgan or Citi nostro links clear in fewer hops.'});
+  if(!recs.length)recs.push({cls:'t',ico:'✓',t:'This payment is well-routed',
+    d:'No discretionary intermediaries detected and charge arrangement is clean. No action needed for future similar payments.'});
+  return recs.map(r=>`<div class="irow ${r.cls}"><span class="iico">${r.ico}</span><div><div class="ititle">${r.t}</div><div class="idetail">${r.d}</div></div></div>`).join('');
+}
+
+function renderStages(f, a, nodes){
+  const interms=nodes.filter(n=>n.kind==='interm');
+  const banks=nodes.filter(n=>n.kind==='bank');
+  const senderBank=banks[0]||{};
+  const recipBank=banks[banks.length-1]||{};
+
+  const transitLabel=interms.length
+    ? `Via ${interms.length} bank${interms.length>1?'s':''}`
+    : 'SWIFT network';
+  const transitDetail=interms.length
+    ? interms.map(n=>n.name.split(',')[0]).join(' → ')
+    : 'Direct to recipient bank';
+
+  const STAGES=[
+    {label:'Instruction raised',   sub:'MT103 sent by ordering bank'},
+    {label:'Sender bank debited',  sub:`Funds left ${(senderBank.name||'sender bank').split(',')[0]}`},
+    {label:transitLabel,           sub:transitDetail},
+    {label:'Recipient bank',       sub:`Pending at ${(recipBank.name||'recipient bank').split(',')[0]}`},
+    {label:'Account credited',     sub:'Funds available to beneficiary'},
+  ];
+
+  const curr=2; // MT103 = payment is in transit, always stage index 2
+
+  let html='<div class="strack">';
+  STAGES.forEach((s,i)=>{
+    const isDone=i<curr, isCurr=i===curr, isPend=i>curr;
+    const cc=isDone?'scirc done':isCurr?'scirc curr':'scirc pend';
+    const lc=isDone?'slab':isCurr?'slab curr':'slab pend';
+    const inner=isDone?'✓':isCurr?'→':(i+1).toString();
+    html+=`<div class="snode">
+      <div class="${cc}">${inner}</div>
+      <div class="${lc}">${s.label}</div>
+      ${isCurr?'<div class="shere">you are here</div>':''}
+    </div>`;
+    if(i<STAGES.length-1){
+      html+=`<div class="sconn ${i<curr?'done':'pend'}"></div>`;
+    }
+  });
+  html+='</div>';
+  return{track:html, detail:STAGES[curr].sub};
+}
+
+function approxReceipt(raw, chargeCode, hops){
+  if(!raw||chargeCode==='OUR')return null;
+  const perHop=chargeCode==='BEN'?40:30;
+  const base=chargeCode==='BEN'?25:0;
+  return raw-(base+(hops*perHop));
+}
+
+let detailVisible=true;
+function toggleDetails(){
+  detailVisible=!detailVisible;
+  document.getElementById('detail-sec').style.display=detailVisible?'block':'none';
+  document.getElementById('toggle-btn').textContent=detailVisible?'Hide details ↑':'Show details ↓';
+}
+
+function doParse(){
+  const raw=document.getElementById('ta').value.trim();
+  if(!raw)return;
+  const f=parseMT(raw);
+  const a=parseAmt(f['32A']);
+  const cur=a?a.cur:'USD';
+  const nodes=buildNodes(f,cur);
+  const interms=nodes.filter(n=>n.kind==='interm');
+  const optI=interms.filter(n=>!n.req);
+  const ch=CHARGES[f['71A']]||{label:f['71A']||'—',sub:'Non-standard charge code',badge:'bb',detail:'This charge code is not in the standard OUR/SHA/BEN set. Confirm with your bank.',risk:null};
+  const etaText=optI.length?'3–5 business days':interms.length?'2–4 business days':'1–2 business days';
+  const etaNote=optI.length?'Discretionary hop adds delay':null;
+
+  let vd=`Payment instruction has left the sender's bank and entered the SWIFT network.`;
+  vd+=interms.length?` Routing via ${interms.length} correspondent bank${interms.length>1?'s':''} before crediting the recipient.`:' Direct routing to recipient bank detected.';
+  if(ch.risk)vd+=' '+ch.risk;
+
+  document.getElementById('hdr-ref').textContent=f['20']?`Ref: ${f['20']}`:'';
+  document.getElementById('d-vdetail').textContent=vd;
+  document.getElementById('d-amount').textContent=a?a.display:'Amount not found';
+  document.getElementById('d-vdate').textContent=a?`Value date: ${a.vdate}`:'';
+  const est=approxReceipt(a?a.raw:null,f['71A'],interms.length);
+  const estEl=document.getElementById('d-est');
+  if(est&&f['71A']!=='OUR'&&a){estEl.style.display='';estEl.textContent=`≈ ${a.cur} ${est.toLocaleString('en-IN',{minimumFractionDigits:2})} est. after ${f['71A']} charges`;}
+  else{estEl.style.display='none';}
+  const isMobile=window.innerWidth<=600;
+  detailVisible=!isMobile;
+  document.getElementById('detail-sec').style.display=isMobile?'none':'block';
+  document.getElementById('toggle-btn').textContent=isMobile?'Show details ↓':'Hide details ↑';
+  document.getElementById('d-etanote').textContent=etaNote||'';
+  document.getElementById('d-hops').textContent=`${interms.length} bank${interms.length!==1?'s':''}`;
+  document.getElementById('d-hopsnote').textContent=interms.length?`${interms.filter(n=>n.req).length} required · ${optI.length} optional`:'Direct routing';
+  document.getElementById('d-chbadge').innerHTML=`<span class="badge badge-lg ${ch.badge}">${ch.label}</span>`;
+  document.getElementById('d-chsub').textContent=ch.sub;
+  document.getElementById('d-route').innerHTML=renderRoute(nodes);
+  document.getElementById('d-interm').innerHTML=renderInterm(nodes,cur);
+  const stg=renderStages(f,a,nodes);
+  document.getElementById('d-stages').outerHTML=`<div class="strack" id="d-stages">${stg.track}</div>`;
+  document.getElementById('d-stage-detail').innerHTML=`<div style="font-size:13px;color:var(--text2);padding:10px 14px;background:var(--teal-bg);border:1px solid var(--teal-bd);border-radius:var(--rs);line-height:1.6"><strong style="color:var(--teal)">Currently in transit</strong> — ${stg.detail}.</div>`;
+
+  const sl=(f['50K']||f['50A']||'').split('\n').filter(Boolean);
+  document.getElementById('d-sender').innerHTML=sl.map(l=>`<div class="pline">${l}</div>`).join('');
+  const rl=(f['59']||'').split('\n').filter(Boolean);
+  document.getElementById('d-recip').innerHTML=rl.map(l=>`<div class="pline${l.startsWith('/')?'  pmono':''}">${l}</div>`).join('');
+
+  let chHtml=`<p style="font-size:13px;color:var(--text2);line-height:1.65">${ch.detail}</p>`;
+  if(ch.risk)chHtml+=`<div class="irow a" style="margin-top:10px"><span class="iico">⚠</span><div class="idetail">${ch.risk}</div></div>`;
+  document.getElementById('d-chdetail').innerHTML=chHtml;
+
+  if(f['70']){document.getElementById('d-remit').textContent=f['70'];document.getElementById('d-remitcard').style.display='';}
+  else document.getElementById('d-remitcard').style.display='none';
+  document.getElementById('d-recs').innerHTML=renderRecs(f,nodes,cur);
+
+  document.getElementById('input-sec').style.display='none';
+  document.getElementById('dash').style.display='block';
+  window.scrollTo(0,0);
+}
+
+function doReset(){
+  document.getElementById('input-sec').style.display='block';
+  document.getElementById('dash').style.display='none';
+  document.getElementById('hdr-ref').textContent='';
+  document.getElementById('ta').value='';
+  window.scrollTo(0,0);
+}
+
+function doSample(){
+  document.getElementById('ta').value=SAMPLE;
+  doParse();
+}
+</script>
+</body>
+</html>
