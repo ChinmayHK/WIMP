@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Where Is My Payment — SWIFT MT103 Decoder</title>
 <meta name="description" content="Paste a SWIFT MT103 or payment message and get an instant plain-English breakdown of your international payment.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+<script type="module">
+  import * as pdfjsLibModule from "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.min.mjs";
+  window.pdfjsLib = pdfjsLibModule;
+  pdfjsLibModule.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.worker.min.mjs";
+  window.dispatchEvent(new Event('pdfjs-ready'));
+</script>
 <style>
 :root {
   --bg:#FFFFFF; --bg2:#F8F8F6; --bg3:#F0F0EE;
@@ -16,7 +25,7 @@
   --blue:#1A4E8A; --blue-bg:#EEF3FA; --blue-bd:#B4CCE8;
   --r:10px; --rs:6px;
   --mono:'SF Mono','Fira Code','Cascadia Code','Courier New',monospace;
-  --sans:-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',system-ui,sans-serif;
+  --sans:'Exo 2',-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',system-ui,sans-serif;
 }
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 body{font-family:var(--sans);background:var(--bg);color:var(--text);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
@@ -34,7 +43,17 @@ textarea{width:100%;min-height:210px;font-family:var(--mono);font-size:12px;line
 textarea:focus{border-color:var(--teal)}
 textarea::placeholder{color:var(--text3)}
 .btn-row{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
-button{font-family:var(--sans);font-size:13px;font-weight:500;cursor:pointer;border-radius:var(--rs);transition:all .15s}
+
+.upload-row{margin-top:12px}
+.upload-drop{display:flex;align-items:center;gap:12px;border:1.5px dashed var(--border2);border-radius:var(--r);padding:16px;cursor:pointer;transition:all .15s;background:var(--bg2)}
+.upload-drop:hover,.upload-drop.drag{border-color:var(--teal);background:var(--teal-bg)}
+.upload-ico{font-size:22px;flex-shrink:0}
+.upload-txt{font-size:13px;color:var(--text2);line-height:1.5}
+.upload-txt strong{color:var(--text);font-weight:500}
+.upload-status{margin-top:10px;padding:11px 14px;border-radius:var(--rs);font-size:13px;line-height:1.5}
+.upload-status.ok{background:var(--teal-bg);border:1px solid var(--teal-bd);color:var(--teal)}
+.upload-status.err{background:var(--red-bg);border:1px solid var(--red-bd);color:var(--red)}
+.upload-status.busy{background:var(--bg2);border:1px solid var(--border);color:var(--text2)}button{font-family:var(--sans);font-size:13px;font-weight:500;cursor:pointer;border-radius:var(--rs);transition:all .15s}
 .btn-p{background:var(--text);color:#fff;border:none;padding:11px 22px}
 .btn-p:hover{background:#2C2C2A}
 .btn-s{background:transparent;color:var(--text2);border:1px solid var(--border);padding:11px 22px}
@@ -61,23 +80,6 @@ button{font-family:var(--sans);font-size:13px;font-weight:500;cursor:pointer;bor
 .two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
 .two-col .card{margin-bottom:0}
 
-.route-wrap{overflow-x:auto;padding-bottom:6px}
-.route-track{display:flex;align-items:flex-start;min-width:fit-content;padding:4px 0}
-.rnode{display:flex;flex-direction:column;align-items:center;width:132px;flex-shrink:0}
-.nr{font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--text3);text-align:center;margin-bottom:8px;line-height:1.3}
-.nc{width:62px;height:62px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1.5px solid var(--border2);background:var(--bg2);flex-shrink:0}
-.nc.t{border-color:var(--teal-bd);background:var(--teal-bg)}
-.nc.a{border-color:var(--amber-bd);background:var(--amber-bg)}
-.nbic{font-family:var(--mono);font-size:8.5px;color:var(--teal);text-align:center;line-height:1.3;word-break:break-all;padding:0 5px}
-.nbic.a{color:var(--amber)}
-.ninit{font-size:15px;font-weight:500;color:var(--text2)}
-.nname{font-size:11px;font-weight:500;color:var(--text);text-align:center;margin-top:7px;line-height:1.3;max-width:126px}
-.nbadge{margin-top:5px}
-.conn{width:34px;flex-shrink:0;display:flex;align-items:center;padding-top:34px}
-.cline{flex:1;height:1px;background-image:repeating-linear-gradient(90deg,var(--border) 0,var(--border) 5px,transparent 5px,transparent 12px);background-size:17px 1px;animation:flow .9s linear infinite}
-.carr{font-size:13px;color:var(--text3);margin-left:-3px;line-height:1}
-@keyframes flow{from{background-position:0 0}to{background-position:17px 0}}
-
 .badge{display:inline-block;font-size:10px;font-weight:600;padding:3px 9px;border-radius:20px;letter-spacing:.04em}
 .bt{background:var(--teal-bg);color:var(--teal)}
 .ba{background:var(--amber-bg);color:var(--amber)}
@@ -101,20 +103,31 @@ button{font-family:var(--sans);font-size:13px;font-weight:500;cursor:pointer;bor
 .toggle-btn{width:100%;padding:11px;font-size:13px;font-weight:500;background:transparent;color:var(--text2);border:1px solid var(--border);border-radius:var(--rs);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:12px}
 .toggle-btn:hover{background:var(--bg2)}
 
-.strack{display:flex;align-items:flex-start;padding:10px 0 4px}
-.snode{width:88px;flex-shrink:0;display:flex;flex-direction:column;align-items:center}
-.scirc{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600}
-.scirc.done{background:var(--teal);color:#fff}
-.scirc.curr{background:var(--teal);color:#fff;animation:spulse 2s ease-in-out infinite}
-.scirc.pend{background:var(--bg);border:1.5px solid var(--border2);color:var(--text3);font-size:13px}
-.slab{font-size:10px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;text-align:center;margin-top:8px;line-height:1.3;max-width:82px;color:var(--text2)}
-.slab.curr{color:var(--teal)}
-.slab.pend{color:var(--text3)}
-.shere{font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--teal);margin-top:4px;text-align:center}
-.sconn{flex:1;height:2px;margin-top:20px;min-width:8px}
-.sconn.done{background:var(--teal)}
-.sconn.pend{background-image:repeating-linear-gradient(90deg,var(--border2) 0,var(--border2) 4px,transparent 4px,transparent 10px);background-size:14px 2px}
-@keyframes spulse{0%,100%{box-shadow:0 0 0 0 rgba(10,107,90,.35)}50%{box-shadow:0 0 0 8px rgba(10,107,90,0)}}
+.vtrack{position:relative;padding-left:32px}
+.vstage{position:relative}
+.vdot{position:absolute;left:-32px;top:2px;width:14px;height:14px;border-radius:50%;background:var(--border2);z-index:2}
+.vdot.done{background:var(--teal)}
+.vdot.curr{background:var(--teal);box-shadow:0 0 0 4px var(--teal-bg);animation:vpulse 2s ease-in-out infinite}
+@keyframes vpulse{0%,100%{box-shadow:0 0 0 4px var(--teal-bg)}50%{box-shadow:0 0 0 7px transparent}}
+.vline{position:absolute;left:-26px;top:16px;width:2px;background:var(--border2)}
+.vline.done{background:var(--teal)}
+.vstage-body{padding-bottom:18px}
+.vname{font-size:14px;font-weight:500;color:var(--text3);margin:0;display:flex;align-items:center;gap:8px}
+.vstage.done .vname,.vstage.curr .vname{color:var(--text)}
+.vhere{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--teal);background:var(--teal-bg);padding:2px 8px;border-radius:20px}
+.vsub{font-size:12px;color:var(--text3);margin-top:3px;line-height:1.5}
+.vstage.done .vsub,.vstage.curr .vsub{color:var(--text2)}
+.vbranches{margin-top:10px;display:flex;flex-direction:column;gap:0}
+.vbranch{position:relative;margin-left:18px;padding:9px 12px;border-radius:var(--rs);font-size:12px;line-height:1.5}
+.vbranch.opt{background:var(--amber-bg);border:1px solid var(--amber-bd)}
+.vbranch.req{background:var(--bg2);border:1px solid var(--border)}
+.vbranch::before{content:'';position:absolute;left:-18px;top:-8px;width:14px;height:14px;border-left:2px solid var(--border2);border-bottom:2px solid var(--border2);border-radius:0 0 0 6px}
+.vbranch.opt::before{border-color:var(--amber-bd)}
+.vbranch-title{font-weight:500;color:var(--text);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.vbranch-tag{font-size:9px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:1px 6px;border-radius:20px}
+.vbranch.opt .vbranch-tag{background:var(--amber);color:#fff}
+.vbranch.req .vbranch-tag{background:var(--text3);color:#fff}
+.vbranch-detail{color:var(--text2);margin-top:2px}
 @media(max-width:600px){
   .hero{grid-template-columns:1fr}
   .hero-l{border-right:none;border-bottom:1px solid var(--border)}
@@ -141,6 +154,16 @@ button{font-family:var(--sans);font-size:13px;font-weight:500;cursor:pointer;bor
   <div class="input-sec" id="input-sec">
     <span class="field-label">Paste SWIFT / MT103 message</span>
     <textarea id="ta" placeholder=":20:REF20251101ABC&#10;:32A:251101USD47500,00&#10;:50K:RAJESH EXPORTS PVT LTD&#10;:52A:ICICINBBXXX&#10;:54A:CHASUS33XXX&#10;:57A:BARCGB22XXX&#10;:59:MERIDIAN GLOBAL TRADING LTD&#10;:71A:SHA&#10;..."></textarea>
+
+    <div class="upload-row" id="upload-row">
+      <label class="upload-drop" id="upload-drop" for="file-input">
+        <span class="upload-ico">📄</span>
+        <span class="upload-txt"><strong>Upload a file</strong> — PDF or XML (PACS.008) — or drag it here</span>
+      </label>
+      <input type="file" id="file-input" accept=".pdf,.xml,.txt" style="display:none">
+    </div>
+    <div id="upload-status" class="upload-status" style="display:none"></div>
+
     <div class="btn-row">
       <button class="btn-p" onclick="doParse()">Decode payment →</button>
       <button class="btn-s" onclick="doSample()">Load sample</button>
@@ -165,9 +188,8 @@ button{font-family:var(--sans);font-size:13px;font-weight:500;cursor:pointer;bor
     </div>
 
     <div class="card" style="margin-bottom:14px">
-      <div class="hl field-label" style="margin-bottom:4px">Payment journey</div>
-      <div class="strack" id="d-stages"></div>
-      <div id="d-stage-detail" style="margin-top:10px"></div>
+      <div class="hl field-label" style="margin-bottom:14px">Payment journey</div>
+      <div class="vtrack" id="d-stages"></div>
     </div>
 
     <button class="toggle-btn" id="toggle-btn" onclick="toggleDetails()">Show details ↓</button>
@@ -189,11 +211,6 @@ button{font-family:var(--sans);font-size:13px;font-weight:500;cursor:pointer;bor
         <div id="d-chbadge" style="margin-top:4px"></div>
         <div class="met-sub" id="d-chsub" style="margin-top:6px"></div>
       </div>
-    </div>
-
-    <div class="card">
-      <div class="hl field-label" style="margin-bottom:14px">Payment route</div>
-      <div class="route-wrap"><div class="route-track" id="d-route"></div></div>
     </div>
 
     <div class="card">
@@ -220,6 +237,11 @@ button{font-family:var(--sans);font-size:13px;font-weight:500;cursor:pointer;bor
     <div class="card" id="d-remitcard">
       <div class="hl field-label" style="margin-bottom:10px">Payment purpose (field 70)</div>
       <div class="remit" id="d-remit"></div>
+    </div>
+
+    <div class="card" id="d-72card">
+      <div class="hl field-label" style="margin-bottom:10px">Sender-to-receiver information (field 72)</div>
+      <div class="remit" id="d-72"></div>
     </div>
 
     <div class="card">
@@ -328,6 +350,10 @@ LONDON E14 5AB GB
 :71A:SHA
 :72:INS/PLEASE ADVISE BENEFICIARY`;
 
+function esc(s){
+  return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
 function rBIC(raw){
   if(!raw)return{bic:null,name:null};
   const c=raw.replace(/^\//,'').trim().toUpperCase().replace(/X+$/,'');
@@ -375,21 +401,6 @@ function buildNodes(f,cur){
   return nodes;
 }
 
-function renderRoute(nodes){
-  return nodes.map((n,i)=>{
-    const isOpt=n.kind==='interm'&&!n.req;
-    const isReq=n.kind==='interm'&&n.req;
-    const cc=isOpt?'nc a':(isReq||n.kind==='bank')?'nc t':'nc';
-    const bc=isOpt?'nbic a':'nbic';
-    const inner=n.bic?`<span class="${bc}">${n.bic.slice(0,8)}</span>`
-      :`<span class="ninit">${n.name.split(' ').slice(0,2).map(w=>w[0]||'').join('').toUpperCase()}</span>`;
-    const bdg=isOpt?`<span class="badge ba nbadge">Optional · fee point</span>`
-      :isReq?`<span class="badge bt nbadge">Required</span>`:'';
-    const conn=i<nodes.length-1?`<div class="conn"><div class="cline"></div><span class="carr">›</span></div>`:'';
-    return`<div class="rnode"><div class="nr">${n.role}</div><div class="${cc}">${inner}</div><div class="nname">${n.name}</div>${bdg}</div>${conn}`;
-  }).join('');
-}
-
 function renderInterm(nodes,cur){
   const interms=nodes.filter(n=>n.kind==='interm');
   if(!interms.length)return`<div class="irow t"><span class="iico">✓</span><div><div class="ititle">Direct routing — no intermediaries detected</div><div class="idetail">No correspondent banks found in this message. Optimal routing with minimum fee leakage and fastest transit time.</div></div></div>`;
@@ -401,8 +412,8 @@ function renderInterm(nodes,cur){
     const msg=n.req
       ?`This is a required ${cur} clearing correspondent. All international ${cur} payments must settle through ${cname} — a regulatory requirement, not a routing choice. This hop cannot be avoided.`
       :`This bank is <strong>not</strong> required for ${cur} clearing. It is a discretionary routing choice by the sender's bank and a direct fee extraction point. Ask your counterparty to instruct their bank to bypass this intermediary. Typical saving: USD 15–40 per transaction plus 1–2 business days transit time.`;
-    const bicTag=n.bic?` <span class="bic-pill">${n.bic}</span>`:'';
-    return`<div class="irow ${cls}"><span class="iico">${ico}</span><div><div class="ititle">${n.name}${bicTag}</div><div class="idetail">${msg}</div></div></div>`;
+    const bicTag=n.bic?` <span class="bic-pill">${esc(n.bic)}</span>`:'';
+    return`<div class="irow ${cls}"><span class="iico">${ico}</span><div><div class="ititle">${esc(n.name)}${bicTag}</div><div class="idetail">${msg}</div></div></div>`;
   }).join('');
 }
 
@@ -422,45 +433,64 @@ function renderRecs(f,nodes,cur){
   return recs.map(r=>`<div class="irow ${r.cls}"><span class="iico">${r.ico}</span><div><div class="ititle">${r.t}</div><div class="idetail">${r.d}</div></div></div>`).join('');
 }
 
-function renderStages(f, a, nodes){
+function renderStages(f, a, nodes, fmt){
   const interms=nodes.filter(n=>n.kind==='interm');
+  const reqI=interms.filter(n=>n.req);
+  const optI=interms.filter(n=>!n.req);
   const banks=nodes.filter(n=>n.kind==='bank');
   const senderBank=banks[0]||{};
   const recipBank=banks[banks.length-1]||{};
 
+  // Same weighting logic that drives the ETA band: required hops add
+  // moderate delay, optional/discretionary hops add more (they're the
+  // ones the recommendation engine flags as removable).
+  const transitWeight=2+(reqI.length*1)+(optI.length*2);
   const transitLabel=interms.length
-    ? `Via ${interms.length} bank${interms.length>1?'s':''}`
-    : 'SWIFT network';
+    ? `In transit — via ${interms.length} bank${interms.length>1?'s':''}`
+    : 'In transit — direct routing';
   const transitDetail=interms.length
-    ? interms.map(n=>n.name.split(',')[0]).join(' → ')
-    : 'Direct to recipient bank';
+    ? `${reqI.length} required, ${optI.length} optional hop${optI.length!==1?'s':''}`
+    : 'No correspondent banks in this chain';
 
   const STAGES=[
-    {label:'Instruction raised',   sub:'MT103 sent by ordering bank'},
-    {label:'Sender bank debited',  sub:`Funds left ${(senderBank.name||'sender bank').split(',')[0]}`},
-    {label:transitLabel,           sub:transitDetail},
-    {label:'Recipient bank',       sub:`Pending at ${(recipBank.name||'recipient bank').split(',')[0]}`},
-    {label:'Account credited',     sub:'Funds available to beneficiary'},
+    {label:'Instruction raised',   sub:fmt==='pacs008'?'PACS.008 message sent by ordering bank':'MT103 sent by ordering bank', weight:1},
+    {label:'Sender bank debited',  sub:`Funds left ${(senderBank.name||'sender bank').split(',')[0]}`, weight:1},
+    {label:transitLabel,           sub:transitDetail, weight:transitWeight, branches:interms},
+    {label:'Recipient bank',       sub:`Pending at ${(recipBank.name||'recipient bank').split(',')[0]}`, weight:1},
+    {label:'Account credited',     sub:'Funds available to beneficiary', weight:1},
   ];
 
   const curr=2; // MT103 = payment is in transit, always stage index 2
+  const UNIT=26; // px per weight unit
+  const MIN=40;  // px floor so a direct route still reads as a real stage
 
-  let html='<div class="strack">';
+  let html='';
   STAGES.forEach((s,i)=>{
-    const isDone=i<curr, isCurr=i===curr, isPend=i>curr;
-    const cc=isDone?'scirc done':isCurr?'scirc curr':'scirc pend';
-    const lc=isDone?'slab':isCurr?'slab curr':'slab pend';
-    const inner=isDone?'✓':isCurr?'→':(i+1).toString();
-    html+=`<div class="snode">
-      <div class="${cc}">${inner}</div>
-      <div class="${lc}">${s.label}</div>
-      ${isCurr?'<div class="shere">you are here</div>':''}
-    </div>`;
-    if(i<STAGES.length-1){
-      html+=`<div class="sconn ${i<curr?'done':'pend'}"></div>`;
+    const isDone=i<curr, isCurr=i===curr;
+    const stageCls=isDone?'vstage done':isCurr?'vstage curr':'vstage pend';
+    const dotCls=isDone?'vdot done':isCurr?'vdot curr':'vdot';
+    const h=Math.max(s.weight*UNIT,MIN);
+    const isLast=i===STAGES.length-1;
+
+    html+=`<div class="${stageCls}" style="min-height:${h}px">`;
+    html+=`<div class="${dotCls}"></div>`;
+    if(!isLast)html+=`<div class="vline ${isDone?'done':''}" style="height:calc(100% - 2px)"></div>`;
+    html+=`<div class="vstage-body">`;
+    html+=`<p class="vname">${s.label}${isCurr?'<span class="vhere">you are here</span>':''}</p>`;
+    html+=`<p class="vsub">${s.sub}</p>`;
+    if(s.branches&&s.branches.length){
+      html+='<div class="vbranches">';
+      s.branches.forEach(n=>{
+        const cls=n.req?'req':'opt';
+        const tag=n.req?'Required':'Optional · fee point';
+        html+=`<div class="vbranch ${cls}"><div class="vbranch-title">${esc(n.name)}<span class="vbranch-tag">${tag}</span></div>`;
+        html+=`<div class="vbranch-detail">${n.req?'Mandatory clearing hop for this currency — cannot be routed around.':'Discretionary hop, not required for clearing — a likely candidate to remove.'}</div></div>`;
+      });
+      html+='</div>';
     }
+    html+='</div></div>';
   });
-  html+='</div>';
+
   return{track:html, detail:STAGES[curr].sub};
 }
 
@@ -480,7 +510,21 @@ function toggleDetails(){
 
 function doParse(){
   const raw=document.getElementById('ta').value.trim();
-  if(!raw)return;
+  if(!raw){setUploadStatus('Paste a SWIFT MT103 message or upload a file to get started.','err');return;}
+
+  // The textarea accepts pasted text regardless of format — someone
+  // could paste XML here just as easily as via file upload. Route by
+  // actual content, don't assume MT103 just because this is the
+  // "paste" box; that assumption is what let empty/wrong dashboards
+  // render silently before this check existed.
+  const fmt=detectFormat(raw);
+  if(fmt==='pacs008'){doParsePacs(raw);return;}
+  if(fmt==='unknown'){
+    setUploadStatus("This doesn't look like a valid MT103 or PACS.008 message — no recognisable field tags were found. Double-check you've pasted the full message, including the :20:, :32A: etc. field tags.",'err');
+    return;
+  }
+
+  setUploadStatus(null); // clear any earlier upload error now that we have valid MT103 content
   const f=parseMT(raw);
   const a=parseAmt(f['32A']);
   const cur=a?a.cur:'USD';
@@ -507,21 +551,20 @@ function doParse(){
   detailVisible=!isMobile;
   document.getElementById('detail-sec').style.display=isMobile?'none':'block';
   document.getElementById('toggle-btn').textContent=isMobile?'Show details ↓':'Hide details ↑';
+  document.getElementById('d-eta').textContent=etaText;
   document.getElementById('d-etanote').textContent=etaNote||'';
   document.getElementById('d-hops').textContent=`${interms.length} bank${interms.length!==1?'s':''}`;
   document.getElementById('d-hopsnote').textContent=interms.length?`${interms.filter(n=>n.req).length} required · ${optI.length} optional`:'Direct routing';
-  document.getElementById('d-chbadge').innerHTML=`<span class="badge badge-lg ${ch.badge}">${ch.label}</span>`;
+  document.getElementById('d-chbadge').innerHTML=`<span class="badge badge-lg ${ch.badge}">${esc(ch.label)}</span>`;
   document.getElementById('d-chsub').textContent=ch.sub;
-  document.getElementById('d-route').innerHTML=renderRoute(nodes);
   document.getElementById('d-interm').innerHTML=renderInterm(nodes,cur);
-  const stg=renderStages(f,a,nodes);
-  document.getElementById('d-stages').outerHTML=`<div class="strack" id="d-stages">${stg.track}</div>`;
-  document.getElementById('d-stage-detail').innerHTML=`<div style="font-size:13px;color:var(--text2);padding:10px 14px;background:var(--teal-bg);border:1px solid var(--teal-bd);border-radius:var(--rs);line-height:1.6"><strong style="color:var(--teal)">Currently in transit</strong> — ${stg.detail}.</div>`;
+  const stg=renderStages(f,a,nodes,'mt103');
+  document.getElementById('d-stages').innerHTML=stg.track;
 
   const sl=(f['50K']||f['50A']||'').split('\n').filter(Boolean);
-  document.getElementById('d-sender').innerHTML=sl.map(l=>`<div class="pline">${l}</div>`).join('');
+  document.getElementById('d-sender').innerHTML=sl.map(l=>`<div class="pline">${esc(l)}</div>`).join('');
   const rl=(f['59']||'').split('\n').filter(Boolean);
-  document.getElementById('d-recip').innerHTML=rl.map(l=>`<div class="pline${l.startsWith('/')?'  pmono':''}">${l}</div>`).join('');
+  document.getElementById('d-recip').innerHTML=rl.map(l=>`<div class="pline${l.startsWith('/')?'  pmono':''}">${esc(l)}</div>`).join('');
 
   let chHtml=`<p style="font-size:13px;color:var(--text2);line-height:1.65">${ch.detail}</p>`;
   if(ch.risk)chHtml+=`<div class="irow a" style="margin-top:10px"><span class="iico">⚠</span><div class="idetail">${ch.risk}</div></div>`;
@@ -529,6 +572,8 @@ function doParse(){
 
   if(f['70']){document.getElementById('d-remit').textContent=f['70'];document.getElementById('d-remitcard').style.display='';}
   else document.getElementById('d-remitcard').style.display='none';
+  if(f['72']){document.getElementById('d-72').textContent=f['72'];document.getElementById('d-72card').style.display='';}
+  else document.getElementById('d-72card').style.display='none';
   document.getElementById('d-recs').innerHTML=renderRecs(f,nodes,cur);
 
   document.getElementById('input-sec').style.display='none';
@@ -541,13 +586,319 @@ function doReset(){
   document.getElementById('dash').style.display='none';
   document.getElementById('hdr-ref').textContent='';
   document.getElementById('ta').value='';
+  document.getElementById('file-input').value='';
+  setUploadStatus(null);
   window.scrollTo(0,0);
 }
 
 function doSample(){
+  setUploadStatus(null);
   document.getElementById('ta').value=SAMPLE;
   doParse();
 }
+
+// ---------- File upload: PDF + PACS.008 XML ----------
+// PDF.js is loaded as an ES module (see <script type="module"> in <head>),
+// which loads asynchronously. waitForPdfjs() ensures we don't try to use
+// it before it's actually ready, rather than assuming it's already there.
+function waitForPdfjs(timeoutMs=8000){
+  return new Promise((resolve,reject)=>{
+    if(window.pdfjsLib)return resolve();
+    const onReady=()=>{clearTimeout(timer);resolve();};
+    window.addEventListener('pdfjs-ready',onReady,{once:true});
+    const timer=setTimeout(()=>{
+      window.removeEventListener('pdfjs-ready',onReady);
+      reject(new Error('PDF reader library failed to load — check your internet connection and try again'));
+    },timeoutMs);
+  });
+}
+
+function setUploadStatus(msg,type){
+  const el=document.getElementById('upload-status');
+  if(!msg){el.style.display='none';return;}
+  el.style.display='block';
+  el.className='upload-status '+type;
+  el.textContent=msg;
+}
+
+async function extractPdfText(file){
+  await waitForPdfjs();
+  const buf=await file.arrayBuffer();
+  const pdf=await pdfjsLib.getDocument({data:buf}).promise;
+  let text='';
+  for(let i=1;i<=pdf.numPages;i++){
+    const page=await pdf.getPage(i);
+    const content=await page.getTextContent();
+    text+=content.items.map(it=>it.str).join(' ')+'\n';
+  }
+  return normalizeExtractedText(text.trim());
+}
+
+// PDF.js frequently joins visually-separate lines with spaces rather than
+// preserving line breaks (depends on the PDF's internal text layout).
+// MT103 parsing depends on each :TAG: starting a new line, so we
+// reinsert breaks before every field tag regardless of what PDF.js gave us.
+// A real field tag is never preceded by a digit (that would be a
+// timestamp like 15:39:57, not a SWIFT tag like :20: or :32A:).
+function normalizeExtractedText(text){
+  let t=text.replace(/(?<!\d)\s*(:\d{2}[A-Z]?:)/g,'\n$1').trim();
+  // Bank portal PDFs often wrap the raw SWIFT block in surrounding
+  // narrative (letterhead, "Initiate Transfer", footer disclaimers).
+  // The real message is bounded by {4:...-} — a standard SWIFT block 4
+  // terminator. If present, cut everything outside it so trailing
+  // "Printed by..." / "Page X of Y" text doesn't get absorbed into the
+  // last field's value.
+  const blockStart=t.search(/\{4:/);
+  if(blockStart!==-1){
+    t=t.slice(blockStart+3);
+    const term=t.search(/\n?-\}/);
+    if(term!==-1)t=t.slice(0,term);
+  }
+  // PDF page breaks often inject a repeated footer line *inside* the
+  // block too (e.g. between field 59 on page 1 and field 70 on page 2),
+  // not just at the edges. Strip these wherever they occur so they don't
+  // get swallowed into whichever field happens to precede them.
+  t=t.replace(/Printed by[^\n]*On\s*:[^\n]*/gi,'');
+  t=t.replace(/Page\s+\d+\s+of\s+\d+/gi,'');
+  t=t.replace(/\f/g,''); // form-feed character PDF extraction inserts at page boundaries
+  t=t.replace(/\n{3,}/g,'\n\n');
+  return t.trim();
+}
+
+function detectFormat(text){
+  if(/<(Document|CdtTrfTxInf|FIToFICstmrCdtTrf)/i.test(text))return'pacs008';
+  if(/:20:|:32A:|:50K:|:59:/.test(text))return'mt103';
+  return'unknown';
+}
+
+async function handleFile(file){
+  if(!file)return;
+  const name=file.name.toLowerCase();
+  setUploadStatus('Reading file…','busy');
+
+  let text='';
+  if(name.endsWith('.pdf')){
+    try{
+      text=await extractPdfText(file);
+    }catch(err){
+      console.error('PDF extraction failed:',err);
+      setUploadStatus(`We couldn't open this PDF (${err.message||'unknown error'}). It may be password-protected, corrupted, or in a format the browser can't parse. Try copying the text directly instead.`,'err');
+      return;
+    }
+    if(!text||text.length<20){
+      setUploadStatus("We can't read this file — it looks like a scanned or image-based PDF, not a digital one. Try copying the text directly from your bank portal instead.",'err');
+      return;
+    }
+  }else if(name.endsWith('.xml')||name.endsWith('.txt')){
+    try{
+      text=await file.text();
+    }catch(err){
+      setUploadStatus("Couldn't read this file from disk. Try again or paste the text manually.",'err');
+      return;
+    }
+    if(!text.trim()){
+      setUploadStatus('This file appears to be empty.','err');
+      return;
+    }
+  }else{
+    setUploadStatus('Unsupported file type. Please upload a PDF or XML (PACS.008) file.','err');
+    return;
+  }
+
+  const fmt=detectFormat(text);
+  if(fmt==='unknown'){
+    setUploadStatus("We couldn't recognise this as an MT103 or PACS.008 message. If this is a bank PDF, the layout may not have extracted cleanly — try pasting the text manually.",'err');
+    return;
+  }
+
+  document.getElementById('ta').value=text;
+  setUploadStatus(`✓ ${name.endsWith('.pdf')?'PDF':fmt==='pacs008'?'PACS.008 XML':'file'} read successfully — ${fmt==='pacs008'?'PACS.008 message':'MT103 message'} detected.`,'ok');
+
+  try{
+    if(fmt==='pacs008'){
+      doParsePacs(text);
+    }else{
+      doParse();
+    }
+  }catch(err){
+    console.error('Parsing/rendering failed after successful file read:',err);
+    setUploadStatus(`The file was read, but we hit an error interpreting the payment data (${err.message||'unknown error'}). This usually means the message has an unusual field format — try pasting the text manually and reporting this via the thumbs-down feedback so we can fix it.`,'err');
+  }
+}
+
+document.getElementById('file-input').addEventListener('change',e=>{
+  handleFile(e.target.files[0]);
+});
+
+const dropZone=document.getElementById('upload-drop');
+['dragenter','dragover'].forEach(evt=>{
+  dropZone.addEventListener(evt,e=>{e.preventDefault();dropZone.classList.add('drag');});
+});
+['dragleave','drop'].forEach(evt=>{
+  dropZone.addEventListener(evt,e=>{e.preventDefault();dropZone.classList.remove('drag');});
+});
+dropZone.addEventListener('drop',e=>{
+  const file=e.dataTransfer.files[0];
+  if(file)handleFile(file);
+});
+
+// ---------- PACS.008 parsing ----------
+
+// Real-world ISO 20022 XML frequently uses namespace prefixes
+// (iscct:CdtTrfTxInf, head:BICFI, etc.) which plain getElementsByTagName
+// won't match — it treats the prefix as part of the literal tag name.
+// These helpers match by local name (ignoring any prefix) so parsing
+// works regardless of which namespace prefix a given system uses, or
+// whether it uses one at all.
+function byLocalName(root,name){
+  const all=root.getElementsByTagName('*');
+  const out=[];
+  for(let i=0;i<all.length;i++){
+    const el=all[i];
+    const local=el.localName||el.nodeName.split(':').pop();
+    if(local===name)out.push(el);
+  }
+  return out;
+}
+
+function xmlText(el,tag){
+  if(!el)return null;
+  const found=byLocalName(el,tag);
+  return found.length?found[0].textContent.trim():null;
+}
+
+function parsePacs008(xmlStr){
+  const doc=new DOMParser().parseFromString(xmlStr,'text/xml');
+  if(doc.getElementsByTagName('parsererror').length)return null;
+
+  const txInf=byLocalName(doc,'CdtTrfTxInf')[0];
+  if(!txInf)return null;
+
+  const instdAmtEl=byLocalName(txInf,'InstdAmt')[0];
+  const amt=instdAmtEl?parseFloat(instdAmtEl.textContent):null;
+  const cur=instdAmtEl?instdAmtEl.getAttribute('Ccy'):null;
+
+  const chrgBr=xmlText(txInf,'ChrgBr'); // DEBT/CRED/SHAR
+  const chargeMap={DEBT:'OUR',CRED:'BEN',SHAR:'SHA'};
+  const chargeCode=chargeMap[chrgBr]||chrgBr;
+
+  const dbtrEl=byLocalName(doc,'Dbtr')[0];
+  const dbtrNmActual=dbtrEl?xmlText(dbtrEl,'Nm'):null;
+  const cdtr=byLocalName(doc,'Cdtr')[0];
+  const cdtrNm=cdtr?xmlText(cdtr,'Nm'):null;
+
+  const dbtrAgt=byLocalName(doc,'DbtrAgt')[0];
+  const dbtrBic=dbtrAgt?xmlText(dbtrAgt,'BICFI'):null;
+  const cdtrAgt=byLocalName(doc,'CdtrAgt')[0];
+  const cdtrBic=cdtrAgt?xmlText(cdtrAgt,'BICFI'):null;
+
+  const intrmyAgts=byLocalName(doc,'IntrmyAgt1').concat(byLocalName(doc,'IntrmyAgt2'));
+  const intermediaries=intrmyAgts.map(a=>xmlText(a,'BICFI')).filter(Boolean);
+
+  const endToEndId=xmlText(txInf,'EndToEndId')||xmlText(txInf,'InstrId');
+  const purpose=xmlText(txInf,'Ustrd'); // remittance info, unstructured
+
+  const result={
+    ref:endToEndId,
+    amount:amt,
+    currency:cur,
+    chargeCode,
+    senderName:dbtrNmActual,
+    recipName:cdtrNm,
+    senderBic:dbtrBic,
+    recipBic:cdtrBic,
+    intermediaries,
+    purpose,
+  };
+
+  // The XML can be structurally valid (right tags in the right places)
+  // while still being a template or schema sample rather than a real
+  // message — unfilled {placeholder} values, or a missing amount, are
+  // the tell. Reject these rather than rendering a confident-looking
+  // dashboard built from nonsense data.
+  const isPlaceholder=v=>typeof v==='string'&&/^\{.*\}$/.test(v.trim());
+  const criticalFields=[result.senderBic,result.recipBic,result.senderName,result.recipName];
+  if(criticalFields.some(isPlaceholder))return null;
+  if(result.amount==null||Number.isNaN(result.amount))return null;
+
+  return result;
+}
+
+
+function pacsToNodes(p,cur){
+  const nodes=[];
+  nodes.push({role:'Sender',name:p.senderName||'Unknown',bic:null,kind:'edge'});
+  if(p.senderBic){const r=rBIC(p.senderBic);nodes.push({role:'Sender bank',name:r.name||r.bic||p.senderBic,bic:r.bic||p.senderBic,kind:'bank',req:true});}
+  p.intermediaries.forEach(bic=>{
+    const r=rBIC(bic);
+    const req=isMand(bic,cur);
+    nodes.push({role:req?'Required intermediary':'Optional intermediary',name:r.name||r.bic||bic,bic:r.bic||bic,kind:'interm',req});
+  });
+  if(p.recipBic){const r=rBIC(p.recipBic);nodes.push({role:'Recipient bank',name:r.name||r.bic||p.recipBic,bic:r.bic||p.recipBic,kind:'bank',req:true});}
+  nodes.push({role:'Recipient',name:p.recipName||'Unknown',bic:null,kind:'edge'});
+  return nodes;
+}
+
+function doParsePacs(xmlStr){
+  const p=parsePacs008(xmlStr);
+  if(!p){
+    setUploadStatus("This XML doesn't look like a valid PACS.008 message — the expected fields weren't found.",'err');
+    return;
+  }
+  const cur=p.currency||'USD';
+  const nodes=pacsToNodes(p,cur);
+  const interms=nodes.filter(n=>n.kind==='interm');
+  const optI=interms.filter(n=>!n.req);
+  const ch=CHARGES[p.chargeCode]||{label:p.chargeCode||'—',sub:'Non-standard charge code',badge:'bb',detail:'This charge code is not in the standard OUR/SHA/BEN set. Confirm with your bank.',risk:null};
+
+  let vd=`Payment instruction received via ISO 20022 (PACS.008) and entered the clearing network.`;
+  vd+=interms.length?` Routing via ${interms.length} correspondent bank${interms.length>1?'s':''} before crediting the recipient.`:' Direct routing to recipient bank detected.';
+  if(ch.risk)vd+=' '+ch.risk;
+
+  document.getElementById('hdr-ref').textContent=p.ref?`Ref: ${esc(p.ref)}`:'';
+  document.getElementById('d-vdetail').textContent=vd;
+  document.getElementById('d-amount').textContent=p.amount?`${cur} ${p.amount.toLocaleString('en-IN',{minimumFractionDigits:2})}`:'Amount not found';
+  document.getElementById('d-vdate').textContent='';
+  const est=approxReceipt(p.amount,p.chargeCode,interms.length);
+  const estEl=document.getElementById('d-est');
+  if(est&&p.chargeCode!=='OUR'&&p.amount){estEl.style.display='';estEl.textContent=`≈ ${cur} ${est.toLocaleString('en-IN',{minimumFractionDigits:2})} est. after ${p.chargeCode} charges`;}
+  else{estEl.style.display='none';}
+
+  const isMobile=window.innerWidth<=600;
+  detailVisible=!isMobile;
+  document.getElementById('detail-sec').style.display=isMobile?'none':'block';
+  document.getElementById('toggle-btn').textContent=isMobile?'Show details ↓':'Hide details ↑';
+  const optI2=interms.filter(n=>!n.req);
+  const pacsEta=optI2.length?'3–5 business days':interms.length?'2–4 business days':'1–2 business days';
+  document.getElementById('d-eta').textContent=pacsEta;
+  document.getElementById('d-etanote').textContent=optI2.length?'Discretionary hop adds delay':'';
+  document.getElementById('d-hops').textContent=`${interms.length} bank${interms.length!==1?'s':''}`;
+  document.getElementById('d-hopsnote').textContent=interms.length?`${interms.filter(n=>n.req).length} required · ${optI2.length} optional`:'Direct routing';
+  document.getElementById('d-chbadge').innerHTML=`<span class="badge badge-lg ${ch.badge}">${esc(ch.label)}</span>`;
+  document.getElementById('d-chsub').textContent=ch.sub;
+  document.getElementById('d-interm').innerHTML=renderInterm(nodes,cur);
+
+  const fakeF={'71A':p.chargeCode};
+  const stg=renderStages(fakeF,{cur,raw:p.amount},nodes,'pacs008');
+  document.getElementById('d-stages').innerHTML=stg.track;
+
+  document.getElementById('d-sender').innerHTML=p.senderName?`<div class="pline">${esc(p.senderName)}</div>`:'';
+  document.getElementById('d-recip').innerHTML=p.recipName?`<div class="pline">${esc(p.recipName)}</div>`:'';
+
+  let chHtml=`<p style="font-size:13px;color:var(--text2);line-height:1.65">${ch.detail}</p>`;
+  if(ch.risk)chHtml+=`<div class="irow a" style="margin-top:10px"><span class="iico">⚠</span><div class="idetail">${ch.risk}</div></div>`;
+  document.getElementById('d-chdetail').innerHTML=chHtml;
+
+  if(p.purpose){document.getElementById('d-remit').textContent=p.purpose;document.getElementById('d-remitcard').style.display='';}
+  else document.getElementById('d-remitcard').style.display='none';
+  document.getElementById('d-72card').style.display='none';
+  document.getElementById('d-recs').innerHTML=renderRecs(fakeF,nodes,cur);
+
+  document.getElementById('input-sec').style.display='none';
+  document.getElementById('dash').style.display='block';
+  window.scrollTo(0,0);
+}
+
 </script>
 </body>
 </html>
